@@ -155,7 +155,27 @@ graph LR
 
 ---
 
-## 6. Cross-Module Communication
+## 6. Authentication
+
+Shell owns the entire auth lifecycle. Remotes never handle tokens directly.
+
+**Strategy: In-Memory Access Token + HttpOnly Refresh Cookie** — the recommended pattern for MFE platforms. No BFF server needed. Pure static hosting compatible.
+
+| Concern | Approach |
+|---|---|
+| **Access token** | Short-lived (15 min), stored in memory only — not localStorage, not cookies. Shared to remotes via auth SDK singleton. |
+| **Refresh token** | HttpOnly cookie — JavaScript cannot access it. Immune to XSS. |
+| **Token refresh** | Shell handles silently. API client intercepts 401 → refresh → retry original request. Remotes are unaware. |
+| **Token rotation** | Each refresh issues a new refresh token. Stolen tokens become invalid on next rotation. |
+| **Session expiry** | Refresh fails → event bus broadcasts `session:expired` → redirect to login, clear state. |
+| **Tab sync** | BroadcastChannel API syncs logout across all open tabs. |
+| **CSRF protection** | API calls use Authorization header (not cookies) — no CSRF vector. |
+
+**Why this over alternatives:** HttpOnly-only (BFF) adds server infrastructure. localStorage is vulnerable to XSS — especially dangerous in MFE where you load third-party team code dynamically. In-memory + HttpOnly refresh is the best balance of security, simplicity, and MFE compatibility.
+
+---
+
+## 7. Cross-Module Communication
 
 No direct imports between remotes. All communication goes through a shared **Event Bus** (typed pub/sub). Core events for platform concerns + open string keys for domain events.
 
@@ -169,7 +189,7 @@ No direct imports between remotes. All communication goes through a shared **Eve
 
 ---
 
-## 7. Error Isolation
+## 8. Error Isolation
 
 Each remote is wrapped in an error boundary. A crash shows an error card with retry — shell and other remotes stay fully functional.
 
@@ -194,7 +214,7 @@ graph TB
 
 ---
 
-## 8. Infrastructure & Deployment
+## 9. Infrastructure & Deployment
 
 ```mermaid
 %%{init: {'theme':'base', 'themeVariables': {'edgeLabelBackground':'#0C1117', 'lineColor':'#94a3b8', 'textColor':'#ffffff', 'primaryColor':'#ffffff', 'primaryTextColor':'#ffffff', 'primaryBorderColor':'#60a5fa', 'secondaryColor':'#a7f3d0', 'secondaryTextColor':'#1e293b', 'secondaryBorderColor':'#34d399', 'tertiaryColor':'#fde68a', 'tertiaryTextColor':'#1e293b', 'tertiaryBorderColor':'#fbbf24', 'clusterBkg':'transparent', 'clusterBorder':'#94a3b8', 'titleColor':'#ffffff', 'fontSize':'14px'}}}%%
@@ -244,7 +264,7 @@ No shell redeploy needed. Teams ship independently, multiple times per day. Per-
 
 ---
 
-## 9. Monorepo Structure
+## 10. Monorepo Structure
 
 ```
 atlas/
@@ -273,7 +293,7 @@ atlas/
 
 ---
 
-## 10. Platform Conventions
+## 11. Platform Conventions
 
 | Area | Rule |
 |---|---|
